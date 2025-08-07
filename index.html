@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Algal con Dron Aereo</title>
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js"></script>
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.0.0/firebase-auth.js"></script>
+    <script type="module" src="https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* Estilos Generales y de Autenticación (ligeramente ajustados) */
+        html, body { height: 100%; margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; background-color: #f0f0f0; color: #333; transition: background-color 0.3s ease, color 0.3s ease; }
+        .app-container { background-color: #fff; padding: 20px; width: 95%; max-width: 1000px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); text-align: center; box-sizing: border-box; flex-grow: 1; flex-shrink: 1; min-height: 0; max-height: 100vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+        h1 { color: #005a9c; margin-bottom: 30px; font-size: 2.2em; }
+        h2 { font-size: 1.5em; color: #005a9c; margin-top: 30px; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px;}
+        h3 { font-size: 1.2em; color: #333; margin-bottom: 15px;}
+        .main-action-button { background-color: #28a745; color: #fff; border: none; padding: 15px 30px; margin-top: 30px; border-radius: 8px; font-size: 1.1em; cursor: pointer; transition: background-color 0.3s ease; width: 100%; box-sizing: border-box; }
+        .back-button { background-color: #6c757d; color: #fff; border: none; padding: 10px 20px; margin-top: 20px; margin-bottom: 20px; border-radius: 5px; font-size: 0.9em; cursor: pointer; transition: background-color 0.3s ease; width: fit-content; align-self: flex-start; }
+        body.dark-theme { background-color: #2c2c2c; color: #f8f8f8; }
+        .dark-theme .app-container { background-color: #3a3a3a; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3); }
+        .dark-theme h1, .dark-theme h2 { color: #66b2ff; } .dark-theme h3 { color: #ddd; }
+        .auth-form { display: flex; flex-direction: column; gap: 15px; text-align: left; width: 100%; }
+        .input-group { position: relative; margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; color: #555; font-size: 1em; text-align: left;}
+        .dark-theme .input-group label { color: #bbb; }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 8px; font-size: 1.1em; box-sizing: border-box; background-color: #fff; color: #333; }
+        .dark-theme .input-group input, .dark-theme .input-group select { background-color: #4a4a4a; color: #f8f8f8; border-color: #555; }
+        .password-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(2px); cursor: pointer; color: #6c757d; font-size: 1.2em; }
+        .auth-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        #logoutBtn { background-color: #dc3545; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 0.9em; transition: background-color 0.3s ease; align-self: flex-end; margin-bottom: 15px; position: absolute; top: 20px; right: 20px; z-index: 10; }
+        .message-box { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 10px; border-radius: 5px; margin-top: 15px; width: 100%; box-sizing: border-box; text-align: center; display: none; }
+        .message-box.success { background-color: #d4edda; color: #155724; border-color: #c3e6cb; }
+        .spinner { border: 6px solid #f3f3f3; border-top: 6px solid #007bff; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 20px auto; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* --- NUEVOS ESTILOS PARA LA APLICACIÓN PRINCIPAL --- */
+        #main-app-container { position: relative; }
+        .tab-nav { border-bottom: 2px solid #ccc; margin-bottom: 20px; display: flex;}
+        .tab-nav button { background: none; border: none; padding: 15px 25px; font-size: 1.2em; cursor: pointer; color: #666; border-bottom: 3px solid transparent; flex-grow: 1;}
+        .tab-nav button.active { color: #005a9c; border-bottom-color: #005a9c; font-weight: bold; }
+        .dark-theme .tab-nav button.active { color: #66b2ff; border-bottom-color: #66b2ff; }
+        .tab-content { display: none; text-align: left; }
+        .tab-content.active { display: block; }
+        .form-section { background-color: #f8f9fa; border-radius: 10px; padding: 20px; border: 1px solid #e9ecef; margin-bottom: 20px; }
+        .dark-theme .form-section { background-color: #4a4a4a; border-color: #555; }
+        .pool-definition-section { border-left: 3px solid #007bff; padding-left: 15px; margin-top: 15px; margin-bottom: 25px; }
+        .coord-input-group { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .coord-input-group input { flex-grow: 1; }
+        .coord-list { list-style-type: decimal; padding-left: 20px; background-color: #fff; border-radius: 5px; padding: 10px; min-height: 50px;}
+        .dark-theme .coord-list { background-color: #555; }
+        #informe-resultado, #informes-history-container { margin-top: 20px; background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 15px; text-align: left; }
+        .dark-theme #informe-resultado, .dark-theme #informes-history-container { background-color: #4a4a4a; border-color: #555; }
+
+        /* Esconder elementos por defecto */
+        #welcome-screen, #auth-screen, #main-app-container { display: none; }
+    </style>
+</head>
+<body>
+    <div id="welcome-screen" class="app-container">
+        <h1>Control Algal con Dron Aereo</h1>
+        <p>Una solución de IA para el monitoreo de la calidad del agua en acuicultura.</p>
+        <button id="continueBtn" class="main-action-button">Continuar a Inicio de Sesión</button>
+    </div>
+
+    <div id="auth-screen" class="app-container">
+        <button id="backToWelcomeBtn" class="back-button">← Atrás</button>
+        <h1>Acceso a la Plataforma</h1>
+        <div class="auth-form">
+            <h2>Iniciar Sesión</h2>
+            <div class="input-group"><label for="loginEmail">Correo Electrónico:</label><input type="email" id="loginEmail" placeholder="tu@ejemplo.com"></div>
+            <div class="input-group"><label for="loginPassword">Contraseña:</label><input type="password" id="loginPassword" placeholder="Tu contraseña"><span class="password-toggle" onclick="togglePasswordVisibility('loginPassword')">👁️</span></div>
+            <button id="loginBtn" class="auth-buttons button" style="background-color: #28a745; color: #fff;">Iniciar Sesión</button>
+            <hr style="width: 80%; border: 0; height: 1px; background-color: #eee; margin: 30px auto;">
+            <h2>Registrarse</h2>
+            <div class="input-group"><label for="registerEmail">Correo Electrónico:</label><input type="email" id="registerEmail" placeholder="nuevo@ejemplo.com"></div>
+            <div class="input-group"><label for="registerPassword">Contraseña:</label><input type="password" id="registerPassword" placeholder="Min. 6 caracteres"><span class="password-toggle" onclick="togglePasswordVisibility('registerPassword')">👁️</span></div>
+            <button id="registerBtn" class="auth-buttons button" style="background-color: #007bff; color: #fff;">Registrarse</button>
+        </div>
+        <div id="authMessageBox" class="message-box"></div>
+    </div>
+
+    <div id="main-app-container" class="app-container">
+        <button id="logoutBtn">Cerrar Sesión</button>
+        <nav class="tab-nav">
+            <button id="tab-camaronera" class="active">Gestionar Camaronera</button>
+            <button id="tab-procesar">Procesar Video</button>
+        </nav>
+
+        <div id="camaronera-screen" class="tab-content active">
+            <div id="farm-display-section" style="display:none;">
+                <h2>Datos de su Camaronera</h2>
+                <div class="form-section">
+                    <p><strong>Nombre:</strong> <span id="display-farm-name"></span></p>
+                    <p><strong>Ubicación:</strong> <span id="display-farm-location"></span></p>
+                </div>
+                <h3>Piscinas Registradas:</h3>
+                <div id="display-pools-list" class="form-section"></div>
+            </div>
+            <div id="farm-creation-section" style="display:none;">
+                <h2>Crear Nueva Camaronera</h2>
+                <p>Solo puedes registrar una camaronera por cuenta.</p>
+                <div class="form-section">
+                    <div class="input-group"><label for="farmNameInput">Nombre de la Camaronera:</label><input type="text" id="farmNameInput"></div>
+                    <div class="input-group"><label for="farmLocationInput">Ubicación de la Camaronera:</label><input type="text" id="farmLocationInput"></div>
+                    <div class="input-group"><label for="poolCountInput">Cantidad de Piscinas:</label><input type="number" id="poolCountInput" min="1"></div>
+                </div>
+                <div id="pool-definitions-container"></div>
+                <button id="save-farm-btn" class="main-action-button">Guardar Camaronera y Piscinas</button>
+            </div>
+        </div>
+
+        <div id="procesar-screen" class="tab-content">
+            <h2>Análisis de Vuelo por Piscina</h2>
+            <div class="form-section">
+                 <div class="input-group">
+                    <label for="pool-select">Seleccionar Piscina para Analizar:</label>
+                    <select id="pool-select"></select>
+                </div>
+                <div class="input-group">
+                    <label for="videoUploadInput">Subir Video del Vuelo (.mp4, .mov, etc.):</label>
+                    <input type="file" id="videoUploadInput" accept="video/*" style="padding: 5px;">
+                </div>
+                 <button id="process-video-btn" class="main-action-button" style="background-color: #005a9c;">Analizar y Generar Informe</button>
+            </div>
+            <div id="spinner" class="spinner"></div>
+            <div id="informe-resultado">
+                <h3>Resultado del Análisis</h3>
+                <p>El informe generado por la IA aparecerá aquí.</p>
+            </div>
+            <div id="informes-history-container">
+                <h3>Historial de Informes</h3>
+                <div id="history-list"><p>Aún no hay informes para mostrar.</p></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function togglePasswordVisibility(id) { const input = document.getElementById(id); if (input) { input.type = input.type === 'password' ? 'text' : 'password'; } }
+    </script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, getDocs, collection, writeBatch, Timestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.0.0/firebase-firestore.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyC0yUPGzyFsUycFIT035U9ifZ--r__qHMY",
+            authDomain: "control-algal-con-dron-aereo.firebaseapp.com",
+            projectId: "control-algal-con-dron-aereo",
+            storageBucket: "control-algal-con-dron-aereo.firebasestorage.app",
+            messagingSenderId: "652826745222",
+            appId: "1:652826745222:web:273055174105edf71cf407"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const GEMINI_API_KEY = "AIzaSyCZb6w1tSE-rJHuq12jhYQRIxn9Y-IHYXQ";
+
+        const welcomeScreen = document.getElementById('welcome-screen'), authScreen = document.getElementById('auth-screen'), mainAppContainer = document.getElementById('main-app-container');
+        const loginBtn = document.getElementById('loginBtn'), registerBtn = document.getElementById('registerBtn'), logoutBtn = document.getElementById('logoutBtn');
+        const continueBtn = document.getElementById('continueBtn'), backToWelcomeBtn = document.getElementById('backToWelcomeBtn');
+        const authMessageBox = document.getElementById('authMessageBox');
+        
+        const tabCamaronera = document.getElementById('tab-camaronera'), tabProcesar = document.getElementById('tab-procesar');
+        const camaroneraScreen = document.getElementById('camaronera-screen'), procesarScreen = document.getElementById('procesar-screen');
+        const spinner = document.getElementById('spinner'), informeResultado = document.getElementById('informe-resultado'), historyList = document.getElementById('history-list');
+
+        let currentUser = null;
+        let tempPoolsData = {};
+
+        function showScreen(screen) { [welcomeScreen, authScreen, mainAppContainer].forEach(s => s.style.display = 'none'); screen.style.display = 'block'; }
+        function showMessage(text, isSuccess = false) { authMessageBox.textContent = text; authMessageBox.className = 'message-box'; if (isSuccess) authMessageBox.classList.add('success'); authMessageBox.style.display = 'block'; setTimeout(() => { authMessageBox.style.display = 'none'; }, 4000); }
+        
+        document.addEventListener('DOMContentLoaded', () => showScreen(welcomeScreen));
+        continueBtn.addEventListener('click', () => showScreen(authScreen));
+        backToWelcomeBtn.addEventListener('click', () => showScreen(welcomeScreen));
+
+        onAuthStateChanged(auth, user => {
+            if (user && user.emailVerified) {
+                currentUser = user;
+                showScreen(mainAppContainer);
+                initializeMainApp(user);
+            } else {
+                currentUser = null;
+                showScreen(welcomeScreen);
+            }
+        });
+
+        loginBtn.addEventListener('click', async () => { try { const cred = await signInWithEmailAndPassword(auth, loginEmail.value, loginPassword.value); if (!cred.user.emailVerified) showMessage('Por favor, verifica tu correo antes de iniciar sesión.'); else showMessage('¡Inicio de sesión exitoso!', true); } catch (e) { showMessage(`Error: ${e.message}`); } });
+        registerBtn.addEventListener('click', async () => { try { const cred = await createUserWithEmailAndPassword(auth, registerEmail.value, registerPassword.value); await sendEmailVerification(cred.user); showMessage('¡Registro exitoso! Revisa tu correo para verificar tu cuenta.', true); } catch (e) { showMessage(`Error: ${e.message}`); } });
+        logoutBtn.addEventListener('click', async () => { await signOut(auth); });
+
+        async function initializeMainApp(user) {
+            camaroneraScreen.innerHTML = '<div class="spinner" style="display:block;"></div>'; 
+            try {
+                const farmDocRef = doc(db, "camaroneras", user.uid);
+                const farmDocSnap = await getDoc(farmDocRef);
+
+                camaroneraScreen.innerHTML = `
+                    <div id="farm-display-section" style="display:none;">
+                        <h2>Datos de su Camaronera</h2>
+                        <div class="form-section">
+                            <p><strong>Nombre:</strong> <span id="display-farm-name"></span></p>
+                            <p><strong>Ubicación:</strong> <span id="display-farm-location"></span></p>
+                        </div>
+                        <h3>Piscinas Registradas:</h3>
+                        <div id="display-pools-list" class="form-section"></div>
+                    </div>
+                    <div id="farm-creation-section" style="display:none;">
+                        <h2>Crear Nueva Camaronera</h2>
+                        <p>Solo puedes registrar una camaronera por cuenta.</p>
+                        <div class="form-section">
+                            <div class="input-group"><label for="farmNameInput">Nombre de la Camaronera:</label><input type="text" id="farmNameInput"></div>
+                            <div class="input-group"><label for="farmLocationInput">Ubicación de la Camaronera:</label><input type="text" id="farmLocationInput"></div>
+                            <div class="input-group"><label for="poolCountInput">Cantidad de Piscinas:</label><input type="number" id="poolCountInput" min="1"></div>
+                        </div>
+                        <div id="pool-definitions-container"></div>
+                        <button id="save-farm-btn" class="main-action-button">Guardar Camaronera y Piscinas</button>
+                    </div>`;
+
+                document.getElementById('poolCountInput').addEventListener('input', handlePoolCountChange);
+                document.getElementById('pool-definitions-container').addEventListener('click', handleAddPointClick);
+                document.getElementById('save-farm-btn').addEventListener('click', handleSaveFarm);
+
+                if (farmDocSnap.exists()) {
+                    document.getElementById('farm-creation-section').style.display = 'none';
+                    document.getElementById('farm-display-section').style.display = 'block';
+                    const farmData = farmDocSnap.data();
+                    document.getElementById('display-farm-name').textContent = farmData.nombreCamaronera;
+                    document.getElementById('display-farm-location').textContent = farmData.ubicacion;
+                    await loadAndDisplayPools(user.uid);
+                } else {
+                    document.getElementById('farm-display-section').style.display = 'none';
+                    document.getElementById('farm-creation-section').style.display = 'block';
+                }
+                await loadReportHistory(user.uid);
+            } catch (error) {
+                console.error("Error al inicializar la app:", error);
+                camaroneraScreen.innerHTML = `<div class="message-box" style="display:block;">Error al cargar los datos de la camaronera. Verifique sus permisos (reglas de Firestore) o contacte a soporte.</div>`;
+            }
+        }
+
+        async function loadAndDisplayPools(userId) {
+            const poolsRef = collection(db, "camaroneras", userId, "piscinas");
+            const poolsSnap = await getDocs(poolsRef);
+            
+            const displayList = document.getElementById('display-pools-list');
+            const poolSelect = document.getElementById('pool-select');
+            displayList.innerHTML = '';
+            poolSelect.innerHTML = '<option>-- Seleccione una piscina --</option>';
+
+            if (poolsSnap.empty) {
+                displayList.innerHTML = '<p>No hay piscinas registradas.</p>'; return;
+            }
+
+            poolsSnap.docs.sort((a, b) => a.id.localeCompare(b.id)).forEach(poolDoc => {
+                const poolData = poolDoc.data();
+                const p = document.createElement('p');
+                p.innerHTML = `<strong>${poolData.nombre}:</strong> ${poolData.coordenadas.length} vértices definidos.`;
+                displayList.appendChild(p);
+
+                const option = document.createElement('option');
+                option.value = poolDoc.id;
+                option.textContent = poolData.nombre;
+                option.dataset.coords = JSON.stringify(poolData.coordenadas);
+                poolSelect.appendChild(option);
+            });
+        }
+        
+        async function loadReportHistory(userId) {
+            const historyList = document.getElementById('history-list');
+            const q = query(collection(db, "camaroneras", userId, "informes"), orderBy("fechaAnalisis", "desc"));
+            const informesSnap = await getDocs(q);
+            historyList.innerHTML = '';
+            if (informesSnap.empty) {
+                historyList.innerHTML = '<p>Aún no hay informes para mostrar.</p>'; return;
+            }
+            informesSnap.forEach(informeDoc => {
+                const data = informeDoc.data();
+                const reportDiv = document.createElement('div');
+                reportDiv.className = 'form-section';
+                reportDiv.innerHTML = `<h4>Informe para: ${data.piscinaId}</h4>
+                                     <p><strong>Fecha:</strong> ${data.fechaAnalisis.toDate().toLocaleString()}</p>
+                                     <div>${marked.parse(data.resultadoMarkdown || 'No hay detalles.')}</div>`;
+                historyList.appendChild(reportDiv);
+            });
+        }
+
+        function handlePoolCountChange() {
+            const count = parseInt(this.value, 10);
+            const container = document.getElementById('pool-definitions-container');
+            container.innerHTML = '';
+            tempPoolsData = {}; 
+            if (count > 0 && count < 100) {
+                for (let i = 1; i <= count; i++) {
+                    const poolName = "Piscina" + String(i).padStart(4, '0');
+                    tempPoolsData[poolName] = { nombre: poolName, coordenadas: [] };
+
+                    const section = document.createElement('div');
+                    section.className = 'pool-definition-section';
+                    section.innerHTML = `
+                        <h3>${poolName} - Definir Polígono</h3>
+                        <div class="coord-input-group">
+                            <input type="text" inputmode="decimal" placeholder="Latitud (ej: 10.1375)" class="lat-input">
+                            <input type="text" inputmode="decimal" placeholder="Longitud (ej: -71.9508)" class="lon-input">
+                            <button type="button" class="add-point-btn" data-pool-name="${poolName}">Añadir Punto</button>
+                        </div>
+                        <p>Puntos añadidos:</p>
+                        <ul class="coord-list" id="points-list-${poolName}"></ul>
+                    `;
+                    container.appendChild(section);
+                }
+            }
+        }
+        
+        function handleAddPointClick(e) {
+            if (e.target.classList.contains('add-point-btn')) {
+                const poolName = e.target.dataset.poolName;
+                const section = e.target.closest('.pool-definition-section');
+                const lat = parseFloat(section.querySelector('.lat-input').value);
+                const lon = parseFloat(section.querySelector('.lon-input').value);
+
+                if (isNaN(lat) || isNaN(lon)) {
+                    alert('Por favor, ingrese valores numéricos para latitud y longitud.'); return;
+                }
+                tempPoolsData[poolName].coordenadas.push({ lat, lon });
+                
+                const list = section.querySelector(`#points-list-${poolName}`);
+                const listItem = document.createElement('li');
+                listItem.textContent = `Punto ${tempPoolsData[poolName].coordenadas.length}: (Lat: ${lat}, Lon: ${lon})`;
+                list.appendChild(listItem);
+                section.querySelector('.lat-input').value = '';
+                section.querySelector('.lon-input').value = '';
+            }
+        }
+
+        async function handleSaveFarm() {
+            const farmName = document.getElementById('farmNameInput').value;
+            const farmLocation = document.getElementById('farmLocationInput').value;
+            if (!farmName || !farmLocation || Object.keys(tempPoolsData).length === 0) {
+                alert("Por favor, complete todos los campos de la camaronera."); return;
+            }
+
+            let allPoolsValid = true;
+            for (const poolName in tempPoolsData) {
+                if (tempPoolsData[poolName].coordenadas.length < 3) {
+                    allPoolsValid = false;
+                    alert(`La ${poolName} debe tener al menos 3 puntos para formar un polígono.`); break;
+                }
+            }
+            if (!allPoolsValid) return;
+
+            this.textContent = "Guardando..."; this.disabled = true;
+
+            try {
+                const batch = writeBatch(db);
+                const farmDocRef = doc(db, "camaroneras", currentUser.uid);
+                batch.set(farmDocRef, {
+                    nombreCamaronera: farmName,
+                    ubicacion: farmLocation,
+                    propietarioId: currentUser.uid,
+                    fechaCreacion: Timestamp.now()
+                });
+                for (const poolName in tempPoolsData) {
+                    const poolDocRef = doc(db, "camaroneras", currentUser.uid, "piscinas", poolName);
+                    batch.set(poolDocRef, tempPoolsData[poolName]);
+                }
+                await batch.commit();
+                showMessage("¡Camaronera y piscinas guardadas exitosamente!", true);
+                await initializeMainApp(currentUser);
+            } catch(error) {
+                console.error("Error al guardar la camaronera:", error);
+                alert("Hubo un error al guardar los datos.");
+            } finally {
+                this.textContent = "Guardar Camaronera y Piscinas"; this.disabled = false;
+            }
+        }
+        
+        document.getElementById('process-video-btn').addEventListener('click', async () => {
+            const poolSelect = document.getElementById('pool-select');
+            const videoUploadInput = document.getElementById('videoUploadInput');
+            const selectedPoolOption = poolSelect.options[poolSelect.selectedIndex];
+            const poolId = selectedPoolOption.value;
+            const coordsString = selectedPoolOption.dataset.coords;
+            const videoFile = videoUploadInput.files[0];
+
+            if (!poolId || poolId.startsWith('--') || !videoFile) {
+                alert("Por favor, seleccione una piscina y un archivo de video."); return;
+            }
+            spinner.style.display = 'block'; 
+            informeResultado.innerHTML = ''; 
+            processVideoBtn.disabled = true;
+
+            const reader = new FileReader();
+            reader.readAsDataURL(videoFile);
+            reader.onload = async () => {
+                const base64Video = reader.result.split(',')[1];
+                const prompt = `Actúa como un experto en ficología y teledetección. Analiza el siguiente video de un dron sobrevolando una piscina de acuicultura delimitada por las coordenadas geográficas en formato JSON: ${coordsString}. Tu informe debe estar en formato Markdown y exclusivamente en español, con estas secciones:\n### 1. Resumen Ejecutivo\n### 2. Parámetros Visuales\n* **Coloración Dominante:**\n* **Cobertura de Floración:** (%)\n* **Presencia de Natas:**\n* **Distribución:**\n### 3. Evaluación y Nivel de Riesgo\n### 4. Recomendaciones Preliminares`;
+                const payload = { contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: videoFile.type, data: base64Video } }] }] };
+
+                try {
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1/projects/${firebaseConfig.projectId}/locations/us-central1/endpoints/gemini-1.5-flash-latest:generateContent?key=${GEMINI_API_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`Error de la API: ${response.status} ${response.statusText}`);
+                    const data = await response.json();
+
+                    if (data.candidates && data.candidates[0].content) {
+                        const analysisText = data.candidates[0].content.parts[0].text;
+                        informeResultado.innerHTML = marked.parse(analysisText);
+                        const informeRef = doc(collection(db, "camaroneras", currentUser.uid, "informes"));
+                        await setDoc(informeRef, { piscinaId: poolId, fechaAnalisis: Timestamp.now(), resultadoMarkdown: analysisText, analistaId: currentUser.uid });
+                        await loadReportHistory(currentUser.uid);
+                    } else { throw new Error("Respuesta inesperada de la IA."); }
+                } catch (error) {
+                    console.error("Error en el análisis de IA:", error);
+                    informeResultado.innerHTML = `<p style="color: red;"><strong>Error al procesar el video.</strong> ${error.message}</p>`;
+                } finally {
+                    spinner.style.display = 'none'; document.getElementById('process-video-btn').disabled = false;
+                }
+            };
+            reader.onerror = () => { spinner.style.display = 'none'; document.getElementById('process-video-btn').disabled = false; alert('Error al leer el archivo de video.'); };
+        });
+
+        tabCamaronera.addEventListener('click', () => { tabCamaronera.classList.add('active'); tabProcesar.classList.remove('active'); camaroneraScreen.classList.add('active'); procesarScreen.classList.remove('active'); });
+        tabProcesar.addEventListener('click', () => { tabProcesar.classList.add('active'); tabCamaronera.classList.remove('active'); procesarScreen.classList.add('active'); camaroneraScreen.classList.remove('active'); });
+    </script>
+</body>
+</html>
